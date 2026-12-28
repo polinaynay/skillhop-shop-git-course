@@ -1,0 +1,17 @@
+# Shop pricing. The app reads this file when it starts.
+# Prices are whole numbers in the shop currency.
+
+[shop]
+currency = ILS
+
+[shirt]
+name = T-shirt
+price = 100
+
+[mug]
+name = Coffee mug
+price = 45
+
+[sticker]
+name = Sticker pack
+price = 15

@@ -1,0 +1,68 @@
+# One-time course setup, run by the learner from the Actions tab (unit 1.2).
+# A repo created from a template only gets the files on main, so this creates
+# the teammate branch (unit 3.3) and the bot pull request (unit 3.1).
+# Safe to re-run: anything that already exists is skipped.
+#
+# Requires: Settings > Actions > General > "Allow GitHub Actions to create
+# and approve pull requests" (off by default; templates can't carry settings).
+
+name: Course setup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Teammate branch (feature/pricing-update)
+        run: |
+          if git ls-remote --exit-code --heads origin feature/pricing-update >/dev/null; then
+            echo "feature/pricing-update already exists - skipping"
+            exit 0
+          fi
+          git switch -c feature/pricing-update
+          sed -i 's/^price = 100$/price = 120/' pricing.txt
+          grep -q '^price = 120$' pricing.txt || { echo "pricing.txt is not in the expected seed state"; exit 1; }
+          git add pricing.txt
+          git -c user.name="Dana (teammate)" -c user.email="dana@example.com" \
+            commit -m "Raise T-shirt price to 120 for the new season"
+          git push origin feature/pricing-update
+
+      - name: Bot pull request (for code review practice)
+        run: |
+          if [ -n "$(gh pr list --head bot/add-shipping-rules --state all --json number --jq '.[].number')" ]; then
+            echo "Bot PR already exists - skipping"
+            exit 0
+          fi
+          git switch ${{ github.event.repository.default_branch }}
+          git switch -C bot/add-shipping-rules
+          cat > shipping.txt <<'EOF'
+          # Shipping rules for the shop
+          free_shipping_over = 0
+          standard_rate = 4.99
+          express_rate = 4.99
+          max_weight_kg = 30
+          ship_to = IL, US, EU, UK, IL
+          promo_code = SUMMER2024
+          EOF
+          git add shipping.txt
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Add shipping rules"
+          git push --force origin bot/add-shipping-rules
+          gh pr create \
+            --base ${{ github.event.repository.default_branch }} \
+            --head bot/add-shipping-rules \
+            --title "Add shipping rules" \
+            --body "Adds a shipping rules file for checkout. Please review before merging."
